@@ -201,7 +201,7 @@ Jenkins from `jenkins/` and runs the real pipeline in it.
 ## Tech stack
 
 Jenkins (declarative pipeline, Configuration as Code, Job DSL) · Azure Container Apps · Azure
-Container Registry · Bicep · Azure CLI · Docker · Trivy · Java 21 · Spring Boot 3.5 · Bash · bats ·
+Container Registry · Bicep · Azure CLI · Docker · Trivy · Java 21 · Spring Boot 4.1 · Bash · bats ·
 ShellCheck · GitHub Actions
 
 ## License
