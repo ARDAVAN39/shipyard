@@ -1,0 +1,9 @@
+app/target/
+infra/*.json
+.azure/
+
+.idea/
+*.iml
+.vscode/
+.env
+.DS_Store

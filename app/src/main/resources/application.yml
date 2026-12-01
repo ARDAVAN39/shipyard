@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: shipyard-service
+
+# Filled in by the image build (commit, version) and by the environment it runs in.
+release:
+  version: ${APP_VERSION:dev}
+  commit: ${GIT_COMMIT:unknown}
+  environment: ${APP_ENVIRONMENT:local}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        # /actuator/health/liveness and /readiness, used by the Container Apps probes
+        enabled: true
+
+server:
+  shutdown: graceful
