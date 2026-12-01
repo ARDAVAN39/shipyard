@@ -1,0 +1,75 @@
+# Jenkins Configuration as Code: users, security, credentials and both jobs. Values in ${...}
+# come from the container's environment (see compose.yaml).
+
+jenkins:
+  systemMessage: "shipyard: this Jenkins is configured from jenkins/casc.yaml. Changes made in the UI are lost on restart."
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "${JENKINS_ADMIN_ID:-admin}"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+unclassified:
+  location:
+    url: "${JENKINS_URL:-http://localhost:8081/}"
+
+# Azure service principal for the deploy stages. Without real values the pipeline still builds,
+# tests and scans; only DEPLOY=true needs them.
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - string:
+              scope: GLOBAL
+              id: azure-client-id
+              secret: "${AZURE_CLIENT_ID:-not-configured}"
+          - string:
+              scope: GLOBAL
+              id: azure-client-secret
+              secret: "${AZURE_CLIENT_SECRET:-not-configured}"
+          - string:
+              scope: GLOBAL
+              id: azure-tenant-id
+              secret: "${AZURE_TENANT_ID:-not-configured}"
+          - string:
+              scope: GLOBAL
+              id: azure-subscription-id
+              secret: "${AZURE_SUBSCRIPTION_ID:-not-configured}"
+
+jobs:
+  - script: |
+      pipelineJob('shipyard') {
+        description('Build, test, scan and release shipyard-service. Defined in jenkins/casc.yaml.')
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('${PIPELINE_REPO_URL:-https://github.com/ARDAVAN39/shipyard}') }
+                branch('${PIPELINE_BRANCH:-main}')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(false)
+          }
+        }
+      }
+      pipelineJob('shipyard-rollback') {
+        description('Move an environment back to its previous revision. Defined in jenkins/casc.yaml.')
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('${PIPELINE_REPO_URL:-https://github.com/ARDAVAN39/shipyard}') }
+                branch('${PIPELINE_BRANCH:-main}')
+              }
+            }
+            scriptPath('Jenkinsfile.rollback')
+            lightweight(false)
+          }
+        }
+      }

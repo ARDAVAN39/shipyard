@@ -1,0 +1,30 @@
+# A local Jenkins that runs the shipyard pipeline.
+#   export JENKINS_ADMIN_PASSWORD=<choose one>
+#   export DOCKER_GID=$(stat -c %g /var/run/docker.sock)   # macOS / Docker Desktop: 0
+#   docker compose -f jenkins/compose.yaml up --build
+# then open http://localhost:8081 and sign in as admin.
+services:
+  jenkins:
+    build: .
+    ports:
+      - "8081:8080"
+    environment:
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?set JENKINS_ADMIN_PASSWORD}
+      JENKINS_URL: http://localhost:8081/
+      PIPELINE_REPO_URL: ${PIPELINE_REPO_URL:-https://github.com/ARDAVAN39/shipyard}
+      PIPELINE_BRANCH: ${PIPELINE_BRANCH:-main}
+      # only needed to deploy; leave unset to run build, test and scan
+      AZURE_CLIENT_ID: ${AZURE_CLIENT_ID:-}
+      AZURE_CLIENT_SECRET: ${AZURE_CLIENT_SECRET:-}
+      AZURE_TENANT_ID: ${AZURE_TENANT_ID:-}
+      AZURE_SUBSCRIPTION_ID: ${AZURE_SUBSCRIPTION_ID:-}
+      ACR_LOGIN_SERVER: ${ACR_LOGIN_SERVER:-shipyardregistry.azurecr.io}
+    volumes:
+      # builds use the host's Docker daemon
+      - /var/run/docker.sock:/var/run/docker.sock
+      - jenkins_home:/var/jenkins_home
+    group_add:
+      - "${DOCKER_GID:-0}"
+
+volumes:
+  jenkins_home:
