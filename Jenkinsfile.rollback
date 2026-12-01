@@ -1,0 +1,51 @@
+// Moves an environment's traffic back to an earlier revision, in seconds and without a rebuild.
+// The release pipeline keeps the previous revision running for exactly this.
+
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        timeout(time: 15, unit: 'MINUTES')
+    }
+
+    parameters {
+        choice(name: 'ENVIRONMENT', choices: ['production', 'staging'], description: 'Environment to roll back')
+        string(name: 'TARGET_REVISION', defaultValue: '',
+                description: 'Revision to move traffic to. Empty: the newest active revision that is not serving traffic.')
+    }
+
+    stages {
+        stage('Confirm') {
+            steps {
+                input message: "Move all ${params.ENVIRONMENT} traffic to ${params.TARGET_REVISION ?: 'the previous revision'}?",
+                        ok: 'Roll back'
+            }
+        }
+
+        stage('Roll back') {
+            environment {
+                RESOURCE_GROUP = "rg-shipyard-${params.ENVIRONMENT}"
+                APP_NAME = "shipyard-${params.ENVIRONMENT}"
+                TARGET_REVISION = "${params.TARGET_REVISION}"
+                AZURE_CONFIG_DIR = "${env.WORKSPACE}/.azure"
+            }
+            steps {
+                withCredentials([
+                        string(credentialsId: 'azure-client-id', variable: 'AZURE_CLIENT_ID'),
+                        string(credentialsId: 'azure-client-secret', variable: 'AZURE_CLIENT_SECRET'),
+                        string(credentialsId: 'azure-tenant-id', variable: 'AZURE_TENANT_ID'),
+                        string(credentialsId: 'azure-subscription-id', variable: 'AZURE_SUBSCRIPTION_ID')
+                ]) {
+                    sh '''
+                        az login --service-principal --username "$AZURE_CLIENT_ID" --password "$AZURE_CLIENT_SECRET" \
+                          --tenant "$AZURE_TENANT_ID" --output none
+                        az account set --subscription "$AZURE_SUBSCRIPTION_ID"
+                        trap 'az logout || true; rm -rf "$AZURE_CONFIG_DIR"' EXIT
+                        scripts/rollback.sh
+                    '''
+                }
+            }
+        }
+    }
+}
