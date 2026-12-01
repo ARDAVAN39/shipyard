@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Stand-in for curl in tests. The last argument is the URL. A URL matching $FAKE_CURL_FAIL fails
+# like an unreachable host; otherwise /api/info reports $FAKE_SERVED_COMMIT.
+set -euo pipefail
+url="${*: -1}"
+echo "curl $url" >>"$CURL_LOG"
+
+if [ -n "${FAKE_CURL_FAIL:-}" ] && [[ "$url" == *"$FAKE_CURL_FAIL"* ]]; then
+    exit 7
+fi
+case "$url" in
+    */actuator/health/readiness) echo '{"status":"UP"}' ;;
+    */api/info) echo "{\"service\":\"shipyard-service\",\"commit\":\"${FAKE_SERVED_COMMIT:-abc1234}\"}" ;;
+    *) exit 22 ;;
+esac

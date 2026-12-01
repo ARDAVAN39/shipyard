@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Stand-in for the Azure CLI in tests. Records every call in $AZ_LOG and answers queries from
+# FAKE_* variables, so the deployment scripts can be tested without an Azure subscription.
+set -euo pipefail
+echo "az $*" >>"$AZ_LOG"
+args="$*"
+
+revision_arg() {
+    while [ "$#" -gt 0 ]; do
+        if [ "$1" = "--revision" ]; then
+            echo "$2"
+            return
+        fi
+        shift
+    done
+}
+
+case "$args" in
+    "containerapp ingress traffic show"*)
+        echo "${FAKE_TRAFFIC_REVISION:-}" ;;
+    "containerapp show"*"latestReadyRevisionName"*)
+        echo "${FAKE_LATEST_READY:-}" ;;
+    "containerapp show"*"ingress.fqdn"*)
+        echo "app.example.test" ;;
+    "containerapp revision show"*"healthState"*)
+        echo "${FAKE_HEALTH:-Healthy}" ;;
+    "containerapp revision show"*"fqdn"*)
+        echo "$(revision_arg "$@").example.test" ;;
+    "containerapp revision list"*"sort_by"*)
+        echo "${FAKE_ROLLBACK_CANDIDATE:-}" ;;
+    "containerapp revision list"*)
+        # word splitting on purpose: one revision per line
+        # shellcheck disable=SC2086
+        printf "%s\n" ${FAKE_ACTIVE_REVISIONS:-} ;;
+    *)
+        # updates, traffic changes and deactivations: succeed silently
+        ;;
+esac
